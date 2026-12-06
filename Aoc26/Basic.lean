@@ -1,1 +1,15 @@
-def hello := "world"
+def mainTemplate {α : Type}
+    (parse : String -> α) (task01 task02 : α -> Int)
+    (args : List String) : IO Unit := do
+  match args with
+  | [] =>
+    IO.println "Expected path to input file! Terminating."
+  | path :: _ =>
+    try
+      let input ← IO.FS.readFile path
+      let ids := parse input
+      IO.println s!"Task 01: {task01 ids}"
+      IO.println s!"Task 02: {task02 ids}"
+    catch e =>
+      IO.println ("Exception caught: " ++ e.toString)
+

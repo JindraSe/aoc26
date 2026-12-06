@@ -1,5 +1,5 @@
 name = "aoc26"
-defaultTargets = ["Aoc26"]
+defaultTargets = ["Aoc26", "day01"]
 
 [[lean_lib]]
 name = "Aoc26"
