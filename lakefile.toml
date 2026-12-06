@@ -1,0 +1,9 @@
+name = "aoc26"
+defaultTargets = ["Aoc26"]
+
+[[lean_lib]]
+name = "Aoc26"
+
+[[lean_exe]]
+name = "day01"
+root = "Days.Day01"
