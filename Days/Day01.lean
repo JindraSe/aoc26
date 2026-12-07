@@ -1,11 +1,11 @@
 import Aoc26
 import Std.Data.TreeMap
 
-def parse (input: String) : List Int :=
-  input.split "\n" |>.filterMap String.Slice.toInt? |>.toList
+def parse (input : String) : List Int :=
+  input.lines |>.filterMap String.Slice.toInt? |>.toList
 
-def getOccuranceList (ids: List Int) : List (Int × Int) :=
-  let occ: Std.TreeMap Int Int := ids.foldr (init := {}) fun id occ =>
+def getOccuranceList (ids : List Int) : List (Int × Int) :=
+  let occ : Std.TreeMap Int Int := ids.foldr (init := {}) fun id occ =>
     occ.insert id (1 + occ.getD id 0)
   occ.toList.mergeSort (fun l r => l.2 <= r.2)
 
