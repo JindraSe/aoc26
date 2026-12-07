@@ -17,9 +17,9 @@ def isSquare (f : Forest) (x y w : Nat) : Bool :=
 
 def task01 (f : Forest) : Int :=
   Int.ofNat <|
-    (0...=(fwidth f)).iter.map (fun x =>
-      (0...=(fheight f)).iter.map (fun y =>
-        (1...=(fheight f)).iter.filter (fun w => isSquare f x y w) |>.length)
+    (0 ...= fwidth f).iter.map (fun x =>
+      (0 ...= fheight f).iter.map (fun y =>
+        (1 ...= fheight f).iter.filter (fun w => isSquare f x y w) |>.length)
       |>.fold (. + .) 0 )
     |>.fold (. + .) 0
 
@@ -33,13 +33,15 @@ def isRotSquare (f : Forest) (x y dx dy : Int) : Bool :=
   && get2di f (x + dx - dy) (y + dy + dx)
   && get2di f (x - dy) (y + dx)
 
--- nested for goes brrr
+-- nesting goes brrr
 def task02 (f : Forest) : Int := Id.run do
+  let (width, height) := (fwidth f, fheight f)
   let mut n := 0
-  for x in 0...=fwidth f do
-    for y in 0...=fheight f do
-      for dx in 1...=(fwidth f - x) do
-        for dy in 0...=(fheight f - y) do
+  for x in 0 ...= width do
+    for y in 0 ...= height do
+      if !(get2d f x y) then continue
+      for dx in 1 ...= width - x do
+        for dy in 0 ...= height - y do
           if isRotSquare f x y dx dy then n := n + 1
   return n
 
