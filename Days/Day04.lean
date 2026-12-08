@@ -11,24 +11,16 @@ def parse (input : String) : Array (Array Nat) :=
       |>.toArray)
     |>.toArray
 
-def forbidFreq (bcode : Array Nat) (ix : Nat) : Std.HashSet Nat := Id.run do
-  let vx := bcode.getD ix 0
-  if vx == 0 then
-    return {}
-  let mut forbid := {}
-  for frq in 1 ...= bcode.size - ix do
-    for n in 1 ...= 1 + (bcode.size - ix) / frq do
-      let vy := bcode.getD (ix + n * frq) 0
-      if vy != 0 && vy != vx then
-        forbid := forbid.insert frq
-        break
-  return forbid
+def freqClassValues (bc : Array Nat) (frq ix : Nat) :=
+  (ix ... bc.size).iter.stepSize frq |>.map (bc[·]!) |>.filter (· != 0)
 
-def mexPos (s : Std.HashSet Nat) : Nat :=
-  (1 ...= s.size + 1).iter.find? (· ∉ s) |>.getD (s.size + 1)
+def goodFrequency (bc : Array Nat) (frq : Nat) : Bool :=
+  (0 ... frq).iter.all (fun ix =>
+    let v := freqClassValues bc frq ix |>.first? |>.getD 0
+    freqClassValues bc frq ix |>.all (· == v))
 
 def bcodeCost (bc : Array Nat) : Int :=
-    (0 ... bc.size).iter.map (forbidFreq bc) |>.fold (· ∪ ·) {} |> mexPos
+  (1 ...= bc.size - 1).iter.find? (goodFrequency bc) |>.getD bc.size
 
 def task01 (bcodes : Array (Array Nat)) : Int := bcodes.map bcodeCost |>.sum
 
