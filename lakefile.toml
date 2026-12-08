@@ -1,5 +1,5 @@
 name = "aoc26"
-defaultTargets = ["Aoc26", "day01", "day02", "day03"]
+defaultTargets = ["Aoc26", "day01", "day02", "day03", "day04"]
 
 [[lean_lib]]
 name = "Aoc26"
@@ -15,3 +15,7 @@ root = "Days.Day02"
 [[lean_exe]]
 name = "day03"
 root = "Days.Day03"
+
+[[lean_exe]]
+name = "day04"
+root = "Days.Day04"
