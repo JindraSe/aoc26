@@ -27,11 +27,11 @@ def forbidFreq (bcode : Array Nat) (ix : Nat) : Std.HashSet Nat := Id.run do
 def mexPos (s : Std.HashSet Nat) : Nat :=
   (1 ...= s.size + 1).iter.find? (· ∉ s) |>.getD (s.size + 1)
 
-def task01 (bcodes : Array (Array Nat)) : Int :=
-  bcodes.map (fun bc =>
-    (0 ... bc.size).iter.map (forbidFreq bc) |>.fold (· ∪ ·) {} |> mexPos)
-    |>.sum
+def bcodeCost (bc : Array Nat) : Int :=
+    (0 ... bc.size).iter.map (forbidFreq bc) |>.fold (· ∪ ·) {} |> mexPos
 
-def task02 (_ : Array (Array Nat)) : Int := 0
+def task01 (bcodes : Array (Array Nat)) : Int := bcodes.map bcodeCost |>.sum
+
+def task02 (bcodes : Array (Array Nat)) : Int := bcodes.flatten |> bcodeCost
 
 def main := mainTemplate parse task01 task02
