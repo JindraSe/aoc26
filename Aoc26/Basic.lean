@@ -1,5 +1,5 @@
-def mainTemplate {α : Type}
-    (parse : String -> α) (task01 task02 : α -> Int)
+def mainTemplate {α β γ : Type} [ToString β] [ToString γ]
+    (parse : String -> α) (task01 : α -> β) (task02 : α -> γ)
     (args : List String) : IO Unit := do
   match args with
   | [] =>
