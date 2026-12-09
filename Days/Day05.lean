@@ -1,6 +1,8 @@
 import Aoc26.Basic
 import Std.Data.HashSet
 
+abbrev Gen := Std.HashSet Nat
+
 inductive Com where
   | App (x : Nat)
   | Mul (x : Nat)
@@ -28,28 +30,37 @@ def parseCom (comS : String.Slice) : Option Com := do
   | [ad, bd] => return Com.Rep (← ad.toNat?) (← bd.toNat?)
   | _ => return Com.App ((← unbracketed.toNat?))
 
-def applyCom (x : Nat) (com : Com) : Nat :=
-  match com with
+def applyCom (x : Nat) (com : Com) (safe : Bool := False) : Nat :=
+  let res := match com with
   | Com.App y => (numToDigits x) ++ (numToDigits y) |> digitsToNum
   | Com.Mul y => x * y
   | Com.Div y =>  x / y
   | Com.Rep a b => (numToDigits x).map (fun d => if d == a then b else d) |> digitsToNum
   | Com.Oct => numToDigits x 8 |> digitsToNum
   | Com.Bksp => numToDigits x |>.pop |> digitsToNum
+  if safe && res > 9999 then x else res
 
 def parse (input : String) : Array Com :=
   input.split (·.isWhitespace) |>.filterMap parseCom |>.toArray
 
-def tryAll (coms : Array Com) (disps : Std.HashSet Nat) : Std.HashSet Nat :=
-  disps.iter.flatMap (fun d => coms.map (applyCom d) |>.iter) |>.fold (·.insert ·) ({})
+def nextGen (coms : Array Com) (gen : Gen) (safe : Bool := False) : Gen :=
+  gen.iter.flatMap (fun d => coms.map (applyCom (safe := safe) d) |>.iter)
+    |>.fold (·.insert ·) ({})
 
 def task01 (coms : Array Com) : Int :=
-  let g0 : Std.HashSet Nat := {0}
-  let g1 : Std.HashSet Nat := (tryAll coms g0) \ g0
-  let g2 : Std.HashSet Nat := (tryAll coms g1) \ (g1 ∪ g0)
-  let g3 : Std.HashSet Nat := tryAll coms g2   \ (g2 ∪ g1 ∪ g0)
+  let g0 : Gen := {0}
+  let g1 : Gen := (nextGen coms g0) \ g0
+  let g2 : Gen := (nextGen coms g1) \ (g1 ∪ g0)
+  let g3 : Gen := nextGen coms g2   \ (g2 ∪ g1 ∪ g0)
   (g0 ∪ g1 ∪ g2 ∪ g3).iter.fold (· + ·) 0 |> Int.ofNat
 
-def task02 (_ : Array Com) : Int := 0
+partial def task02 (coms : Array Com) : Int :=
+  let rec ffp (reachable cgen : Gen) : Gen :=
+    let ngen := (nextGen coms cgen True) \ reachable 
+    if ngen.size == 0 then
+      reachable
+    else
+      ffp (reachable ∪ ngen) ngen
+  ffp {0} {0} |>.iter.fold (· + ·) 0 |> Int.ofNat
 
 def main := mainTemplate parse task01 task02
