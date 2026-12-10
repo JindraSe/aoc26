@@ -2,8 +2,8 @@ import Aoc26.Basic
 import Std.Data.HashMap
 import Std.Data.HashSet
 
-abbrev RawCons := Std.HashMap Nat (List Nat)
-abbrev FullCons := Std.HashMap Nat (Std.HashSet Nat)
+abbrev NeighborsMap := Std.HashMap Nat (Std.HashSet Nat)
+abbrev CoordinateMap := Std.HashMap Nat (Int × Int)
 
 def parseList (ys : String.Slice) : List Nat :=
   ys.split "," |>.filterMap (fun y => y.toNat!) |>.toList
@@ -12,95 +12,62 @@ def parseLine (l : String.Slice) : Nat × (List Nat) :=
   if let [x, ys] := l.toString.splitOn "-" then (x.toNat!, parseList ys)
   else panic! "Bad line: {l}"
 
-def parse (s : String) : RawCons :=
-  s.lines.map parseLine |>.fold (init := {}) (fun hm (n, nl) => hm.insert n nl)
+def parse (s : String) : NeighborsMap :=
+  let conPairs := s.lines.map parseLine |>.flatMap (fun (x, ys) =>
+    ys.map (fun y => (x, y)) |>.iter)
+  let addEdge (nb : NeighborsMap) (x y : Nat) : NeighborsMap :=
+    nb.alter x (fun l => some ((l.getD {}).insert y))
+  conPairs.fold (fun nb (x, y) => addEdge (addEdge nb x y) y x) {}
 
-def collectCons (rc : RawCons) : FullCons :=
-  let conPairs := rc.iter.flatMap (fun (x, ys) => ys.map (fun y => (x, y)) |>.iter)
-  let addEdge (fc : FullCons) (x y : Nat) : FullCons :=
-    fc.alter x (fun l => some ((l.getD {}).insert y))
-  conPairs.fold (fun fc (x, y) => addEdge (addEdge fc x y) y x) {}
+def remNonmaxCon (nb : NeighborsMap) : NeighborsMap :=
+  let max_con := nb.iter.map (·.2.size) |>.fold (max) 0
+  let nb_keyclear := nb.filter (fun _ ys => ys.size = max_con)
+  nb_keyclear.map (fun _ ys => ys.filter (fun y => nb_keyclear.contains y))
 
-def remNonmaxCon (fc : FullCons) : FullCons :=
-  let max_con := fc.iter.map (·.2.size) |>.fold (max) 0
-  let fc_keyclear := fc.filter (fun _ ys => ys.size = max_con)
-  fc_keyclear.map (fun _ ys => ys.filter (fun y => fc_keyclear.contains y))
-
-partial def findCenter (fc : FullCons) : Option Nat :=
-  let rec lastRemaining (fc : FullCons) : Option Nat :=
-    let trimmed := remNonmaxCon fc
-    if trimmed.size == fc.size then none -- termination on bad input
+partial def task01 (nb : NeighborsMap) : Int :=
+  let rec lastRemaining (nb : NeighborsMap) : Option Nat :=
+    let trimmed := remNonmaxCon nb
+    if trimmed.size == nb.size then none -- termination on bad input
     else if trimmed.size == 1 then (some trimmed.keys[0]!)
     else lastRemaining trimmed
-  lastRemaining fc
+  if let some r := lastRemaining nb then r else -1
 
-partial def task01 (rc : RawCons) : Int :=
-  let fc := collectCons rc
-  if let some r := findCenter fc then r else -1
+def rotateCW (cm : CoordinateMap) : CoordinateMap := cm.map (fun _ (x, y) => (y, -x))
+def flipx (cm : CoordinateMap) : CoordinateMap := cm.map (fun _ (x, y) => (-x, y))
 
-structure CoorMap where
-  coorToNum : Std.HashMap (Int × Int) Nat
-  numToCoor : Std.HashMap Nat (Int × Int)
+def alignCoor (cm : CoordinateMap) (n : Nat) (c : (Int × Int)) : CoordinateMap :=
+  let ncoor := cm.get! n
+  cm.map fun _ (x, y) => (x + c.1 - ncoor.1, y + c.2 - ncoor.2)
 
-namespace CoorMap
+def _fRow (nb : NeighborsMap) : List Nat :=
+  let corner := nb.iter.find? (·.2.size == 2) |>.get! |>.1
+  (1 ... nb.size.sqrt).iter.fold (init := [corner]) (fun xs _ => 
+    (nb.get! (xs.head!)
+      |>.iter.filter (!xs.contains ·)
+      |>.find? (fun n => (nb.get! n).size < 4) |>.get!) :: xs)
 
-def set (cm : CoorMap) (coor : Int × Int) (num : Nat) :=
-  CoorMap.mk (cm.coorToNum.insert coor num) (cm.numToCoor.insert num coor)
-
-def mapCoors (cm : CoorMap) (f : (Int × Int) → (Int × Int)) : CoorMap :=
-  CoorMap.mk
-    (cm.coorToNum.fold (fun nm c n => nm.insert (f c) n) {})
-    (cm.numToCoor.map (fun _ c => f c))
-
-def shift (cm : CoorMap) (v : Int × Int) : CoorMap :=
-  cm.mapCoors (fun c => (c.1 + v.1, c.2 + v.2))
-
-def rotateCW (cm : CoorMap) : CoorMap := cm.mapCoors (fun (x, y) => (y, -x))
-
-def flipx (cm : CoorMap) : CoorMap := cm.mapCoors (fun (x, y) => (-x, y))
-
-def alignCoor (cm : CoorMap) (n : Nat) (c : (Int × Int)) : CoorMap :=
-  let ncoor := cm.numToCoor.get! n
-  cm.shift (c.1 - ncoor.1, c.2 - ncoor.2)
-
-def setOrigin (cm : CoorMap) (n : Nat) : CoorMap := cm.alignCoor n (0, 0)
-
-end CoorMap
-
-def _nextRow (fc : FullCons) (rows : List (List Nat)) : (List Nat) :=
+def _nRow (nb : NeighborsMap) (rows : List (List Nat)) : List Nat :=
   let forbidden := rows.take 2 |>.flatten
-  rows[0]!.map (fun n => fc.get! n
+  rows[0]!.map (fun n => nb.get! n
     |>.iter.filter (!forbidden.contains ·) |>.first? |>.get!)
 
-def buildCoors (fc : FullCons) : CoorMap :=
-  let side_len := fc.size.sqrt
-  let corner := fc.iter.find? (·.2.size == 2) |>.get! |>.1
-  let row1 := (1 ... side_len).iter.fold (init := [corner]) (fun xs _ => 
-    (fc.get! (xs.head!)
-      |>.iter.filter (!xs.contains ·)
-      |>.find? (fun n => (fc.get! n).size < 4) |>.get!)
-    :: xs)
-  let rows := (1 ... side_len).iter.fold (init := [row1]) (fun rows _ =>
-    (_nextRow fc rows) :: rows)
-  let coors := (0 ... side_len).toList.flatMap (fun x =>
-    (0 ... side_len).toList.map (fun y => (x, y)))
-  coors.foldl (init := CoorMap.mk {} {}) (fun cm (x, y) =>
-    cm.set (x, y) rows[x]![y]!) 
+def buildCoors (nb : NeighborsMap) : CoordinateMap :=
+  let side_len := nb.size.sqrt
+  let rows := (1 ... side_len).iter.fold (init := [_fRow nb]) (fun rows _ =>
+    (_nRow nb rows) :: rows)
+  let coors := (0 ... side_len).iter.flatMap (fun x =>
+    (0 ... side_len).toList.map (fun y => (x, y)) |>.iter)
+  coors.fold (init := {}) (fun cm (x, y) => cm.insert rows[x]![y]! (x, y))
 
-def task02 (rc : RawCons) : (Int × Int) := Id.run do
-  let fc := collectCons rc
-  let center := findCenter fc |>.get!
-  let mut cm := buildCoors fc
-
-  let check (cm : CoorMap) : Bool :=
-    cm.numToCoor.get! 2 == (29, 59) && cm.numToCoor.get! 3 == (56, 35)
+def task02 (nb : NeighborsMap) : (Int × Int) := Id.run do
+  let mut cm := buildCoors nb
 
   for _ in 0 ... 2 do
-    cm := cm.setOrigin center |>.flipx
+    cm := flipx cm
     for _ in 0 ... 4 do
-      cm := cm.setOrigin center |>.rotateCW |>.alignCoor 1 (47, 30)
-      if check cm then
-        return cm.numToCoor.get! 2026
+      cm := rotateCW cm |> alignCoor (n := 1) (c := (47, 30))
+      if cm.get! 2 == (29, 59) && cm.get! 3 == (56, 35) then
+        return cm.get! 2026
 
   return (-1, -1)
 
