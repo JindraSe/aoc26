@@ -19,24 +19,18 @@ def originator (sl n : Nat) : Nat :=
   let ngen := generation sl n
   2 * ngen + (sizeAtGen sl (ngen - 1)) - n - 2
 
-def symbolAt (seed : String) (n : Nat) : Char := Id.run do
-  let mut seedList := seed.toList
-  let mut n := n
-  for _ in 0 ... n + 2 do
-    if let some c := seedList[n]? then
-      return c
-    else
-      n := originator (seed.length) n
-  return 'X'
+partial def symbolAt (seed : String) (n : Nat) : Char :=
+  if let some c := seed.chars.drop n |>.first? then c
+  else symbolAt seed (originator seed.length n)
 
 def findPassword (seed : String) (ps pl : Nat) : String := 
   ((ps - 1) ... (ps - 1 + pl)).iter.map (symbolAt seed ·) |>.fold String.push ""
 
-def task01 (seedpspl : (String × Nat × Nat)) : String := Id.run do
+def task01 (seedpspl : (String × Nat × Nat)) : String :=
   let (seed, ps, pl) := seedpspl
   findPassword seed ps pl
 
-def task02 (seedpspl : (String × Nat × Nat)) : String := Id.run do
+def task02 (seedpspl : (String × Nat × Nat)) : String :=
   let (seed, ps, pl) := seedpspl
   findPassword seed (ps + 100000000000000) pl
 
